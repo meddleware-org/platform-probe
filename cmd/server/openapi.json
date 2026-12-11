@@ -1,0 +1,72 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Meddleware platform status",
+    "version": "1",
+    "description": "The platform's health as a small, topology-free JSON snapshot, refreshed by a server-side probe every 15 seconds. It names capability groups and components, never an address, a host or an error text. Read-only, public, no credential, CORS open (GET and OPTIONS).",
+    "license": { "name": "0BSD", "identifier": "0BSD" }
+  },
+  "paths": {
+    "/api/status": {
+      "get": {
+        "summary": "The cached health snapshot",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "The latest snapshot (`unknown` before the first probe cycle completes).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Snapshot" } } }
+          }
+        }
+      },
+      "options": {
+        "summary": "CORS preflight",
+        "operationId": "optionsStatus",
+        "responses": { "204": { "description": "No content; the CORS headers allow GET and OPTIONS from any origin." } }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Liveness of this process (not of what it probes)",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The process is up.",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "const": "ok" } } } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Status": {
+        "type": "string",
+        "enum": ["operational", "degraded", "down", "unknown"],
+        "description": "A component is operational or down; a group or the whole is degraded when its children are mixed; unknown only before the first probe cycle completes."
+      },
+      "Component": {
+        "type": "object",
+        "required": ["name", "status"],
+        "properties": { "name": { "type": "string" }, "status": { "$ref": "#/components/schemas/Status" } }
+      },
+      "Group": {
+        "type": "object",
+        "required": ["name", "status", "components"],
+        "properties": {
+          "name": { "type": "string", "description": "The capability group's name." },
+          "status": { "$ref": "#/components/schemas/Status" },
+          "components": { "type": "array", "items": { "$ref": "#/components/schemas/Component" } }
+        }
+      },
+      "Snapshot": {
+        "type": "object",
+        "required": ["generated_at", "overall", "groups"],
+        "properties": {
+          "generated_at": { "type": "string", "format": "date-time" },
+          "overall": { "$ref": "#/components/schemas/Status" },
+          "groups": { "type": "array", "items": { "$ref": "#/components/schemas/Group" } }
+        }
+      }
+    }
+  }
+}

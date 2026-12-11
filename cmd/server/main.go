@@ -8,6 +8,7 @@
 // Endpoints:
 //
 //	GET /api/status  — the cached JSON snapshot (topology-free)
+//	GET /api/openapi.json — the OpenAPI 3.1 description of these endpoints (embedded)
 //	GET /healthz     — liveness (200; independent of probe results)
 //
 // The process also supports a "-healthcheck" argument used by the container
@@ -25,6 +26,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,6 +138,7 @@ func newHandler(status http.HandlerFunc) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
 	mux.HandleFunc("GET /api/status", withCORS(status))
+	mux.HandleFunc("GET /api/openapi.json", withCORS(handleOpenAPI))
 	mux.HandleFunc("OPTIONS /api/status", withCORS(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -167,6 +170,19 @@ func withCORS(next http.HandlerFunc) http.HandlerFunc {
 		w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
 		next(w, r)
 	}
+}
+
+// openAPIDocument is the OpenAPI 3.1 description of the endpoints, compiled in so the document and the binary cannot drift apart.
+//
+//go:embed openapi.json
+var openAPIDocument []byte
+
+// handleOpenAPI serves the embedded OpenAPI document. It changes only with a release, so it may be cached for an hour.
+func handleOpenAPI(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(openAPIDocument)
 }
 
 // handleHealth responds 200 to liveness/readiness probes. It reflects the

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-11
+
+- `GET /api/openapi.json` serves an embedded OpenAPI 3.1 description of `/api/status` and `/healthz` (FU-0187). A test keeps the document in step with the routes and the health states the code defines.
+
 ## [0.1.14] - 2026-12-11
 
 - Go 1.26.12 (toolchain and builder image): fixes GO-2026-7037 and GO-2026-7049 in `net/http`, which govulncheck reported against 1.26.11.

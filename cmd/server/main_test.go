@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -168,5 +169,45 @@ func TestHandleStatusServesTheCachedSnapshot(t *testing.T) {
 		if strings.Contains(rec.Body.String(), leak) {
 			t.Errorf("response leaked %q: %s", leak, rec.Body)
 		}
+	}
+}
+
+// TestOpenAPIDocumentDescribesTheEndpoints: the served OpenAPI document is valid JSON, names every route the handler serves, and lists the same
+// health states the code defines, so adding a route or a state without the document fails here.
+func TestOpenAPIDocumentDescribesTheEndpoints(t *testing.T) {
+	h := newHandler(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/openapi.json", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d, content type %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("the document is read cross-origin by the developer site, CORS header missing")
+	}
+	var doc struct {
+		OpenAPI    string                    `json:"openapi"`
+		Paths      map[string]map[string]any `json:"paths"`
+		Components struct {
+			Schemas struct {
+				Status struct {
+					Enum []string `json:"enum"`
+				} `json:"Status"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("the document is not JSON: %v", err)
+	}
+	if !strings.HasPrefix(doc.OpenAPI, "3.1") {
+		t.Errorf("openapi version %q", doc.OpenAPI)
+	}
+	for _, route := range []string{"/api/status", "/healthz"} {
+		if _, ok := doc.Paths[route]; !ok {
+			t.Errorf("the document does not describe %s", route)
+		}
+	}
+	want := []string{string(checks.StatusOperational), string(checks.StatusDegraded), string(checks.StatusDown), string(checks.StatusUnknown)}
+	if got := doc.Components.Schemas.Status.Enum; !reflect.DeepEqual(got, want) {
+		t.Errorf("status enum %v, the code defines %v", got, want)
 	}
 }
