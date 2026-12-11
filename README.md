@@ -44,6 +44,7 @@ the whole chain — the end-to-end signal that mere reachability misses.
 | Endpoint | Description |
 | --- | --- |
 | `GET /api/status` | Cached JSON snapshot (topology-free) |
+| `GET /api/openapi.json` | The OpenAPI 3.1 description of these endpoints (embedded in the binary) |
 | `GET /healthz` | Liveness probe (`200`; independent of probed dependencies) |
 
 The binary also supports `-healthcheck`, which dials `/healthz` and exits `0`/`1`
